@@ -745,14 +745,17 @@ def create_app() -> Flask:
                 and now >= principal.expires_at
             )
             previous_expires = config.register_api_key_previous_expires
-            if primary_expired or entry_expired:
+            # Only a token that actually matched an expired credential may learn
+            # that it expired; anything else is indistinguishable from invalid.
+            matched_expired = principal is not None and (primary_expired or entry_expired)
+            if matched_expired:
                 principal = None
             if principal is None and previous_principal is not None and (
                 previous_expires is None or now < previous_expires
             ):
                 principal = previous_principal
             if principal is None:
-                if primary_expired or entry_expired:
+                if matched_expired:
                     return reject(register_auth.REASON_EXPIRED, "API key has expired")
                 return reject(register_auth.REASON_INVALID, "Invalid API key")
 

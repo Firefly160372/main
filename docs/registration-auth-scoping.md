@@ -12,19 +12,19 @@ scheme is introduced.
 `REGISTER_SCOPED_KEYS` is `<G-address>:<sha256-hex>[:<iso8601-not-after>]` entries, comma separated.
 The optional third field sets a per-entry UTC not-after timestamp (ISO-8601 with timezone, e.g. `2026-12-31T23:59:59Z`) so individual owner keys can be retired without rotating the rest.
 Only the SHA-256 **digest** of each token is configured, so a leaked
-snvironment does not yield a usable credential. `REGISTER_API_KEY_EXPIRES`
+environment does not yield a usable credential. `REGISTER_API_KEY_EXPIRES`
 expires every registration credential. With nothing configured the endpoint is
 open, as before.
 
 ## Rules a scoped key is held to
 
 1. `sourceAddress` must be present, valid, and equal to the key's owner (`403
-FORBIDDEN`, field `sourceAddress`; malformed addresses are `400` ).
+   FORBIDDEN`, field `sourceAddress`; malformed addresses are `400`).
 2. A proof already registered by a different address cannot be re-registered
-[`]403 FORBIDDEN`, field `proofId`). The earliest register event with an
-address is authoritative. The owner is never named in the response.
+   (`403 FORBIDDEN`, field `proofId`). The earliest register event with an
+   address is authoritative. The owner is never named in the response.
 3. If the ownership lookup fails the request is refused (`503
-DEPENDENCY_UNAVAILABLE`) and nothing is written. It never fails open.
+   DEPENDENCY_UNAVAILABLE`) and nothing is written. It never fails open.
 
 Unchanged responses: `401` with `Authorization header with Bearer token is
 required`, `Invalid API key`, or `API key has expired`; `413` for oversize
@@ -32,8 +32,8 @@ bodies.
 
 The expired reason is returned only when the presented token actually
 matched an expired credential. An unmatched token always gets `Invalid API
-key`, even when a primary, previous, or scoped key is past expiry, so a
-response never reveals that a key exists or has expired.
+key`, even when the primary or a scoped key is past expiry, so a response
+never reveals that a key exists or has expired.
 
 ## Trust boundary
 
@@ -60,11 +60,10 @@ written to it.
 
 Failures carry a stable code and a field *name*. Tokens, digests, addresses and
 database errors are never logged or returned; auth rejections log a reason
-`(missing, invalid, expired, scope_mismatch, owner_conflict) and the
+(`missing`, `invalid`, `expired`, `scope_mismatch`, `owner_conflict`) and the
 request id only. Malformed `REGISTER_SCOPED_KEYS` fails startup naming the entry
 position, not its contents. Credentials are compared in constant time and every
-configured credential is checked on every request, across primary, previous and
-scoped keys.
+configured credential is checked on every request.
 
 ## Migration and compatibility
 

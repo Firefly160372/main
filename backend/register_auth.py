@@ -1,4 +1,4 @@
-"""Ownership-scoped authentication for ``POST /api/proofs/register```.
+"""Ownership-scoped authentication for ``POST /api/proofs/register``.
 
 Two kinds of credential can authorize a registration:
 
@@ -28,12 +28,12 @@ from typing import Final
 
 from strkey import validate_source_address
 
-# Longest bearer token considered. Anything longer cannot be a real credential
-# and is rejected without being hashed, bounding work per unauthenticated call.
+#: Longest bearer token considered. Anything longer cannot be a real credential
+#: and is rejected without being hashed, bounding work per unauthenticated call.
 MAX_TOKEN_CHARS: Final[int] = 256
 
-# Upper bound on configured scoped credentials, to keep the per-request scan
-# (which deliberately never exits early) bounded.
+#: Upper bound on configured scoped credentials, to keep the per-request scan
+#: (which deliberately never exits early) bounded.
 MAX_SCOPED_KEYS: Final[int] = 256
 
 _DIGEST_HEX_LEN: Final[int] = 64
@@ -58,7 +58,7 @@ class ScopedKey:
 
 @dataclass(frozen=True)
 class RegistrationPrincipal:
-    """Who is registering. ``owner``is ``None``for the legacy unscoped key."""
+    """Who is registering. ``owner`` is ``None`` for the legacy unscoped key."""
 
     owner: str | None
     expires_at: datetime | None = None
@@ -135,7 +135,7 @@ def authenticate(
     legacy_key: str | None,
     scoped_keys: tuple[ScopedKey, ...],
 ) -> RegistrationPrincipal | None:
-    """Resolve a bearer token to a principal, or ``None``when it matches nothing.
+    """Resolve a bearer token to a principal, or ``None`` when it matches nothing.
 
     Every configured credential is compared on every call, with no early exit,
     so timing does not reveal which entry (if any) matched.
@@ -162,50 +162,6 @@ def authenticate(
     if scoped_match:
         return RegistrationPrincipal(owner=matched_owner, expires_at=matched_expires_at)
     if legacy_match:
-        return RegistrationPrincipal(owner=None)
-    return None
-
-
-def authenticate_expired(
-    token: str,
-    *,
-    legacy_key: str | None,
-    scoped_keys: tuple[ScopedKey, ...],
-    legacy_expired: bool,
-    expired_scoped_digests: frozenset[bytes] = frozenset(),
-) -> RegistrationPrincipal | None:
-    """Resolve a bearer token, treating matched expired credentials as unauthorized.
-
-    The expired reason is only ever reported by the caller when the presented
-    token actually matched an expired credential. Unmatched tokens always look
-    identical to any other invalid credential, so expiry is not oracle able.
-
-    The comparison still runs over every primary, previous and scoped key with
-    no early exit. Returns ``None``for any token that does not authenticate.
-    """
-    if len(token) > MAX_TOKEN_CHARS:
-        return None
-
-    presented = token.encode("utf-8")
-    presented_digest = hashlib.sha256(presented).digest()
-
-    matched_owner: str | None = None
-    scoped_match = False
-    scoped_expired = False
-    for entry in scoped_keys:
-        if hmac.compare_digest(presented_digest, entry.digest):
-            matched_owner = entry.owner
-            scoped_match = True
-            if entry.digest in expired_scoped_digests:
-                scoped_expired = True
-
-    legacy_match = False
-    if legacy_key is not None:
-        legacy_match = hmac.compare_digest(presented, legacy_key.encode("utf-8"))
-
-    if scoped_match and not scoped_expired:
-        return RegistrationPrincipal(owner=matched_owner)
-    if legacy_match and not legacy_expired:
         return RegistrationPrincipal(owner=None)
     return None
 
